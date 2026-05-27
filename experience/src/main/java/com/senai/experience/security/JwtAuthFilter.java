@@ -19,38 +19,54 @@ import jakarta.servlet.http.HttpServletResponse;
 public class JwtAuthFilter extends OncePerRequestFilter {
 
     private final UserDetailsService userDetailsService;
+    private final JwtUtil jwtUtil;
 
-    public JwtAuthFilter(UserDetailsService userDetailsService) {
+    public JwtAuthFilter(UserDetailsService userDetailsService, JwtUtil jwtUtil) {
         this.userDetailsService = userDetailsService;
+        this.jwtUtil = jwtUtil;
     }
 
     @Override
-    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
+    protected void doFilterInternal(HttpServletRequest request,
+                                    HttpServletResponse response,
+                                    FilterChain filterChain)
             throws ServletException, IOException {
 
-        String authHeader = request.getHeader("Authorization");
-        if (authHeader == null || !authHeader.startsWith("Bearer ")) {
-            filterChain.doFilter(request, response);
-            return;
-        }
+        try {
+            String authHeader = request.getHeader("Authorization");
 
-        String token = authHeader.substring(7);
-        String username = JwtUtil.extractUsername(token);
+            if (authHeader != null && authHeader.startsWith("Bearer ")) {
+                String token = authHeader.substring(7);
 
-        if (username != null && SecurityContextHolder.getContext().getAuthentication() == null) {
-            UserDetails userDetails = userDetailsService.loadUserByUsername(username);
-            if (JwtUtil.validateToken(token)) {
-                // Extrai o role do claim — já vem com prefixo ROLE_ (ex: "ROLE_ADMIN")
-                String role = JwtUtil.extractRole(token);
-                List<GrantedAuthority> authorities = List.of(
-                    new SimpleGrantedAuthority(role)
-                );
+                if (jwtUtil.validateToken(token)) {
+                    String username = jwtUtil.extractUsername(token);
+                    String role     = jwtUtil.extractRole(token);
 
-                UsernamePasswordAuthenticationToken authToken =
-                        new UsernamePasswordAuthenticationToken(userDetails, null, authorities);
-                SecurityContextHolder.getContext().setAuthentication(authToken);
+                    if (username != null
+                            && SecurityContextHolder.getContext().getAuthentication() == null) {
+
+                        UserDetails userDetails =
+                                userDetailsService.loadUserByUsername(username);
+
+                        // Garante prefixo ROLE_ exigido pelo Spring Security
+                        String authority = role.startsWith("ROLE_") ? role : "ROLE_" + role;
+
+                        List<GrantedAuthority> authorities =
+                                List.of(new SimpleGrantedAuthority(authority));
+
+                        UsernamePasswordAuthenticationToken authToken =
+                                new UsernamePasswordAuthenticationToken(
+                                        userDetails, null, authorities);
+
+                        SecurityContextHolder.getContext().setAuthentication(authToken);
+                    }
+                }
             }
+        } catch (Exception e) {
+            // Token inválido ou expirado — continua sem autenticar
+            SecurityContextHolder.clearContext();
         }
+
         filterChain.doFilter(request, response);
     }
 }

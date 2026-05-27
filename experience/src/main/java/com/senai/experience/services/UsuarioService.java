@@ -49,11 +49,10 @@ public class UsuarioService {
         return usuarioRepository.findByEmail(email);
     }
 
-    // Valida email e senha, retorna o usuário se válido ou null se inválido
+    // Valida email e senha — retorna o usuário se credenciais corretas
     public Usuario login(String email, String senha) {
         Usuario usuario = usuarioRepository.findByEmail(email);
         if (usuario != null && passwordEncoder.matches(senha, usuario.getSenhaHash())) {
-            if(!usuario.isAtivo()) return null;
             return usuario;
         }
         return null;

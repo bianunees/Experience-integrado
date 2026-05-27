@@ -30,7 +30,8 @@ public class PessoaFisicaService {
     }
 
     public PessoaFisica save(PessoaFisica pessoaFisica) {
-        // Sempre encoda a senha — vem como texto puro do request
+        // Garante ativo = true e encoda a senha em texto puro
+        pessoaFisica.setAtivo(true);
         pessoaFisica.setSenhaHash(passwordEncoder.encode(pessoaFisica.getSenhaHash()));
         return repository.save(pessoaFisica);
     }

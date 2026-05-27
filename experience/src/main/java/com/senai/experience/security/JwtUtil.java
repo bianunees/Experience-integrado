@@ -1,30 +1,32 @@
 package com.senai.experience.security;
 
+import java.nio.charset.StandardCharsets;
 import java.security.Key;
 import java.util.Date;
 
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.SignatureAlgorithm;
-import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 @Component
 public class JwtUtil {
 
-    private static Key key;
+    // Chave fixa de 64 bytes — suficiente para HS256/HS512
+    private static final String SECRET_RAW =
+        "toyota-experience-secret-key-2026-senai-sorocaba-projeto-integrador!!";
 
-    private static final long EXPIRATION_TIME = 86400000; // 24h
+    private final Key key;
+    private static final long EXPIRATION_TIME = 86400000L; // 24h
 
-    @Value("${jwt.secret}")
-    public void setSecret(String secret) {
-        key = Keys.hmacShaKeyFor(Decoders.BASE64.decode(secret));
+    public JwtUtil() {
+        // Garante mínimo de 32 bytes para HS256
+        byte[] keyBytes = SECRET_RAW.getBytes(StandardCharsets.UTF_8);
+        this.key = Keys.hmacShaKeyFor(keyBytes);
     }
 
-    // Gera token com email no subject e role como claim separado
-    public static String generateToken(String email, String role) {
+    public String generateToken(String email, String role) {
         return Jwts.builder()
                 .setSubject(email)
                 .claim("role", role)
@@ -34,8 +36,7 @@ public class JwtUtil {
                 .compact();
     }
 
-    // Retorna o email (subject) do token
-    public static String extractUsername(String token) {
+    public String extractUsername(String token) {
         return Jwts.parserBuilder()
                 .setSigningKey(key).build()
                 .parseClaimsJws(token)
@@ -43,8 +44,7 @@ public class JwtUtil {
                 .getSubject();
     }
 
-    // Retorna o role gravado no claim "role"
-    public static String extractRole(String token) {
+    public String extractRole(String token) {
         return Jwts.parserBuilder()
                 .setSigningKey(key).build()
                 .parseClaimsJws(token)
@@ -52,7 +52,7 @@ public class JwtUtil {
                 .get("role", String.class);
     }
 
-    public static boolean validateToken(String token) {
+    public boolean validateToken(String token) {
         try {
             Jwts.parserBuilder().setSigningKey(key).build().parseClaimsJws(token);
             return true;

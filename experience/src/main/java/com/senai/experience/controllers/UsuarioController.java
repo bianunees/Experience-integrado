@@ -9,7 +9,6 @@ import com.senai.experience.mappers.UsuarioMapper;
 import com.senai.experience.security.JwtUtil;
 import com.senai.experience.services.UsuarioService;
 
-
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
@@ -21,9 +20,11 @@ import org.springframework.web.bind.annotation.*;
 public class UsuarioController {
 
     private final UsuarioService usuarioService;
+    private final JwtUtil jwtUtil;
 
-    public UsuarioController(UsuarioService usuarioService) {
+    public UsuarioController(UsuarioService usuarioService, JwtUtil jwtUtil) {
         this.usuarioService = usuarioService;
+        this.jwtUtil = jwtUtil;
     }
 
     @GetMapping
@@ -35,9 +36,7 @@ public class UsuarioController {
     @GetMapping("/{id}")
     public ResponseEntity<UsuarioResponse> getUsuarioById(@PathVariable Long id) {
         Usuario usuario = usuarioService.findById(id);
-        if (usuario == null) {
-            return ResponseEntity.notFound().build();
-        }
+        if (usuario == null) return ResponseEntity.notFound().build();
         return ResponseEntity.ok(UsuarioMapper.toResponse(usuario));
     }
 
@@ -58,9 +57,7 @@ public class UsuarioController {
         Usuario u = UsuarioMapper.toEntity(dto);
         u.setId(id);
         Usuario atualizado = usuarioService.update(u);
-        if (atualizado == null) {
-            return ResponseEntity.notFound().build();
-        }
+        if (atualizado == null) return ResponseEntity.notFound().build();
         return ResponseEntity.ok(UsuarioMapper.toResponse(atualizado));
     }
 
@@ -70,7 +67,8 @@ public class UsuarioController {
         if (usuario == null) {
             return ResponseEntity.status(401).body("Email ou senha inválidos.");
         }
-        String token = JwtUtil.generateToken(usuario.getEmail(), usuario.getRole() != null ? usuario.getRole().name() : "CLIENTE");
+        String role = usuario.getRole() != null ? usuario.getRole().name() : "CLIENTE";
+        String token = jwtUtil.generateToken(usuario.getEmail(), role);
         return ResponseEntity.ok(new LoginResponse(token, usuario.getEmail(), usuario.getRole()));
     }
 
@@ -80,29 +78,26 @@ public class UsuarioController {
             return ResponseEntity.badRequest().body("Token não fornecido.");
         }
         String token = authHeader.substring(7);
-        if (!JwtUtil.validateToken(token)) {
+        if (!jwtUtil.validateToken(token)) {
             return ResponseEntity.status(401).body("Token inválido ou expirado.");
         }
-        String email = JwtUtil.extractUsername(token);
+        String email = jwtUtil.extractUsername(token);
         Usuario usuario = usuarioService.findByEmail(email);
-        if (usuario == null) {
-            return ResponseEntity.status(404).body("Usuário não encontrado.");
-        }
+        if (usuario == null) return ResponseEntity.status(404).body("Usuário não encontrado.");
         return ResponseEntity.ok(UsuarioMapper.toResponse(usuario));
     }
 
     @PatchMapping("/{id}/ativar")
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<UsuarioResponse> ativar(@PathVariable Long id){
+    public ResponseEntity<UsuarioResponse> ativar(@PathVariable Long id) {
         Usuario usuario = usuarioService.ativar(id);
         if (usuario == null) return ResponseEntity.notFound().build();
         return ResponseEntity.ok(UsuarioMapper.toResponse(usuario));
     }
 
-    
     @PatchMapping("/{id}/desativar")
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<UsuarioResponse> desativar(@PathVariable Long id){
+    public ResponseEntity<UsuarioResponse> desativar(@PathVariable Long id) {
         Usuario usuario = usuarioService.desativar(id);
         if (usuario == null) return ResponseEntity.notFound().build();
         return ResponseEntity.ok(UsuarioMapper.toResponse(usuario));
